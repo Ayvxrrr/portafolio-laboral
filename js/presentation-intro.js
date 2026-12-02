@@ -24,7 +24,6 @@
         active = state;
         hero.classList.add('is-introducing'); hero.classList.remove('is-3d-enabled');
         document.body.classList.add('is-introducing'); document.body.dataset.introPhase = 'cover';
-        cover.hidden = false;
         const animate = (element, frames, options) => {
             if (!element) return;
             const animation = element.animate(frames, { fill: 'both', ...options });
@@ -42,7 +41,6 @@
             } else {
                 animate(media, [{ left: '0px', top: '0px', width: `${hero.clientWidth}px`, height: `${hero.clientHeight}px`, transform: 'none' }, { left: style.left, top: style.top, width: style.width, height: style.height, transform: 'none' }], { duration: 1300, delay: 350, easing: 'cubic-bezier(.76,0,.24,1)' });
             }
-            animate(cover, [{ opacity: 1 }, { opacity: 0 }], { duration: 1500, delay: 1000, easing: 'ease-out' });
             hero.querySelectorAll('[data-presentation-line]').forEach((line, row) => line.querySelectorAll('.presentation-letter').forEach((letter, index) => animate(letter, [
                 { transform: 'translate3d(-40%,120%,0)', opacity: 0 },
                 { transform: 'translate3d(0,0,0)', opacity: 1 }

@@ -4,7 +4,6 @@
     const main = document.getElementById('main');
     if (!main) return;
 
-    const preferences = matchMedia('(prefers-reduced-motion: reduce)');
     const compact = matchMedia('(max-width: 991.98px)');
     const clamp = value => Math.max(0, Math.min(1, value));
     const smooth = value => { const p = clamp(value); return p * p * (3 - 2 * p); };
@@ -83,7 +82,7 @@
     function schedule() { if (enabled && !document.hidden && !frame) frame = requestAnimationFrame(render); }
     function refresh() { measureNeeded = true; schedule(); }
     function sync() {
-        enabled = !printing && !preferences.matches && root.dataset.motion !== 'reduced';
+        enabled = !printing && root.dataset.motion !== 'reduced';
         cancelAnimationFrame(frame); frame = 0; lastTime = 0;
         window.portfolioChapters?.sync(enabled);
         root.classList.toggle('scroll-scenes', enabled);
@@ -106,7 +105,7 @@
         if (document.hidden) { cancelAnimationFrame(frame); frame = 0; lastTime = 0; }
         else { scroll = window.scrollY; refresh(); }
     });
-    preferences.addEventListener('change', sync); compact.addEventListener('change', refresh);
+    compact.addEventListener('change', refresh);
     if ('ResizeObserver' in window) {
         const observer = new ResizeObserver(refresh); observer.observe(main);
         sections.forEach(section => observer.observe(section));

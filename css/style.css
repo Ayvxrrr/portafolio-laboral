@@ -555,10 +555,10 @@ dialog::backdrop { background: #030707bb; backdrop-filter: blur(9px); }
 :root[data-motion="reduced"] .reveal-pending { opacity: 1; transform: none; }
 :root[data-motion="reduced"] .cursor-halo { display: none; }
 @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-    .reveal-pending { opacity: 1; transform: none; }
-    .cursor-halo { display: none; }
+    html:not([data-motion="full"]) { scroll-behavior: auto; }
+    html:not([data-motion="full"]) *, html:not([data-motion="full"]) *::before, html:not([data-motion="full"]) *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    html:not([data-motion="full"]) .reveal-pending { opacity: 1; transform: none; }
+    html:not([data-motion="full"]) .cursor-halo { display: none; }
 }
 @media print {
     :root { --bg: #fff; --surface: #fff; --surface-raised: #f1f1f1; --surface-muted: #fff; --text: #111; --muted: #444; --primary-color: #36551d; --border: #ddd; }

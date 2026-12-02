@@ -20,9 +20,8 @@
 .chapter-curtain .chapter-bottom { bottom: 8vh; }
 .chapter-curtain .chapter-rule { bottom: 5vh; }
 @media (max-width: 991.98px) { .chapter-word, .chapter-outline { font-size: clamp(42px, calc(150vw / var(--chapter-length, 8)), 210px); } .chapter-meta, .chapter-bottom { font-size: 8px; letter-spacing: 1px; } }
-@media (prefers-reduced-motion: reduce) { .chapter-letter, .chapter-outline, .chapter-frame { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .chapter-letter, :root:not([data-motion="full"]) .chapter-outline, :root:not([data-motion="full"]) .chapter-frame { transform: none; opacity: 1; } }
 
-@media (prefers-reduced-motion: no-preference) {
     :root.scroll-scenes[data-motion="full"] main > [data-scroll-scene] { isolation: isolate; overflow-x: clip; }
     :root.scroll-scenes[data-motion="full"] #contact { content-visibility: visible; }
     :root.scroll-scenes[data-motion="full"] .scroll-item { translate: var(--scroll-x, 0px) var(--scroll-y, 0px); rotate: var(--scroll-turn, 0deg); scale: var(--scroll-scale, 1); opacity: var(--scroll-opacity, 1); transform-origin: 50% 35%; }
@@ -32,7 +31,6 @@
     :root.scroll-scenes[data-motion="full"] .scroll-image.is-scroll-active { will-change: translate, scale; }
     /* El foco del teclado tiene que verse incluso durante la entrada xd. */
     :root.scroll-scenes[data-motion="full"] .scroll-item:focus-within { translate: none; rotate: none; scale: none; opacity: 1; }
-}
 @media print {
     .chapter-curtain { display: none !important; }
     .scroll-item, .scroll-image { translate: none !important; rotate: none !important; scale: none !important; opacity: 1 !important; }

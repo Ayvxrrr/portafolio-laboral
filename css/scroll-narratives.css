@@ -150,7 +150,7 @@
     .about-story-stage .about-introduction h2 { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .work-step, .work-paragraph, .work-word, .work-backdrop-letter, .work-preview-stage .project-preview, .work-preview-stage .project-screenshot { opacity: 1 !important; transform: none !important; }
+    :root:not([data-motion="full"]) .work-step, :root:not([data-motion="full"]) .work-paragraph, :root:not([data-motion="full"]) .work-word, :root:not([data-motion="full"]) .work-backdrop-letter, :root:not([data-motion="full"]) .work-preview-stage .project-preview, :root:not([data-motion="full"]) .work-preview-stage .project-screenshot { opacity: 1 !important; transform: none !important; }
 }
 @media print {
     .page-scroll-cue, .about-robot-layer, .about-model-status { display: none !important; }

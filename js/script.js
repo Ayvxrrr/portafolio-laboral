@@ -7,7 +7,6 @@
     const $ = (selector, scope = document) => scope.querySelector(selector);
     const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
     const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
     const motionEnabled = () => root.dataset.motion !== 'reduced';
     const emailAddress = 'joseayvar28@gmail.com';
@@ -46,11 +45,10 @@
     }
 
     function updateMotion() {
-        const paused = motionPaused || reducedMotion.matches;
+        const paused = motionPaused;
         root.dataset.motion = paused ? 'reduced' : 'full';
-        motionToggle.disabled = reducedMotion.matches;
         motionToggle.setAttribute('aria-pressed', String(paused));
-        const label = reducedMotion.matches ? 'Movimiento reducido por la configuración de tu dispositivo' : paused ? 'Activar animaciones' : 'Pausar animaciones';
+        const label = paused ? 'Activar animaciones' : 'Pausar animaciones';
         motionToggle.setAttribute('aria-label', label);
         motionToggle.title = label;
         $('i', motionToggle).className = `fas fa-${paused ? 'play' : 'pause'}`;
@@ -58,10 +56,6 @@
     }
 
     function toggleMotion() {
-        if (reducedMotion.matches) {
-            notify('Se respeta la preferencia de movimiento reducido de tu dispositivo.');
-            return;
-        }
         motionPaused = !motionPaused;
         storage.set('motion', motionPaused ? 'paused' : 'full');
         updateMotion();
@@ -70,7 +64,6 @@
 
     themeToggle.addEventListener('click', toggleTheme);
     motionToggle.addEventListener('click', toggleMotion);
-    reducedMotion.addEventListener('change', updateMotion);
     updateAppearance();
     updateMotion();
 

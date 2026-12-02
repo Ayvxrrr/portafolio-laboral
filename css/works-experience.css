@@ -47,5 +47,5 @@
     .works-experience-ready .works-progress-cue { display: none; }
 }
 :root[data-motion="reduced"] .works-experience-ready .work-preview-motion { transform: none !important; }
-@media (prefers-reduced-motion: reduce) { .works-experience-ready .work-preview-motion { transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .works-experience-ready .work-preview-motion { transform: none !important; } }
 @media print { .work-media-curtain, .works-backdrop-echo, .works-navigation { display: none !important; } }

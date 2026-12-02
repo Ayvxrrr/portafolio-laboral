@@ -78,8 +78,9 @@
     }
     function syncVideo() {
         if (!video) return;
-        if (motion() && currentView === 'home' && videoVisible && !document.hidden) video.play().catch(() => {});
-        else video.pause();
+        if (motion() && currentView === 'home' && videoVisible && !document.hidden) {
+            if (video.paused) video.play()?.catch(() => {});
+        } else if (!video.paused) video.pause();
     }
     function syncLightingControl() {
         if (!lighting) return;
@@ -396,6 +397,8 @@
     document.addEventListener('portfolio:palette', () => { syncLightingControl(); invalidate(); });
     document.addEventListener('portfolio:intro-ready', invalidate);
     document.addEventListener('portfolio:intro-complete', invalidate);
+    document.addEventListener('pointerdown', syncVideo, { passive: true });
+    document.addEventListener('keydown', syncVideo);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { resetTilt(true); cancelAnimationFrame(frame); frame = 0; video?.pause(); } else invalidate(); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true }); else initialize();
 })();
