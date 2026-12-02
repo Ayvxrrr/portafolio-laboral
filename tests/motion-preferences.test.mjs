@@ -20,17 +20,16 @@ function loadPreferences(saved) {
   return root.dataset.motion;
 }
 
-test('las animaciones se habilitan en dispositivos con movimiento reducido salvo que el visitante las pause', () => {
+test('las animaciones se habilitan también en dispositivos con movimiento reducido', () => {
   assert.equal(loadPreferences(null), 'full');
   assert.equal(loadPreferences('full'), 'full');
-  assert.equal(loadPreferences('paused'), 'reduced');
+  assert.equal(loadPreferences('paused'), 'full');
   assert.doesNotMatch(script, /reducedMotion\.matches/);
   assert.doesNotMatch(scenes, /preferences\.matches/);
 });
 
-test('el control de animaciones está disponible y conserva su preferencia', () => {
-  assert.match(html, /id="motionToggle"[^>]*aria-label="Pausar animaciones"/);
-  assert.match(css, /\.replica-site \.experience-controls\s*\{[^}]*display:\s*flex\s*!important/);
-  assert.match(script, /storage\.set\('motion', motionPaused \? 'paused' : 'full'\)/);
-  assert.match(script, /document\.dispatchEvent\(new Event\('portfolio:motion'\)\)/);
+test('no se muestra un botón para pausar las animaciones', () => {
+  assert.doesNotMatch(html, /id="motionToggle"/);
+  assert.match(css, /\.replica-site \.experience-controls\s*\{[^}]*display:\s*none\s*!important/);
+  assert.doesNotMatch(script, /toggleMotion|motionPaused/);
 });

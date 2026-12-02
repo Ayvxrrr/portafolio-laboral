@@ -15,10 +15,7 @@
 .replica-site .language-switch button:hover { color: inherit; background: transparent; }
 .replica-site .language-switch button::after { content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: max(100%, 44px); translate: 0 -50%; }
 .replica-site .language-switch button:focus-visible { outline-color: #fff; outline-offset: 5px; }
-.replica-site .experience-controls { position: fixed; left: auto; right: max(72px, calc(72px + env(safe-area-inset-right))); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1250; display: flex !important; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--bg); box-shadow: 0 4px 18px #0003; }
-.replica-site .experience-controls > :not(#motionToggle) { display: none !important; }
-.replica-site .experience-controls #motionToggle { width: 44px; height: 44px; color: var(--text); font-size: 14px; border-radius: 50%; }
-.replica-site .experience-controls #motionToggle:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.replica-site .experience-controls { display: none !important; }
 .replica-site .cursor-halo { color: #fff; border-color: #fff; mix-blend-mode: difference; width: 30px; height: 30px; opacity: 1; transition: width .22s, height .22s, background .22s, opacity .2s; }
 .replica-site .cursor-halo.is-hovering { width: 70px; height: 70px; background: #fff; opacity: 1; }
 .replica-site .cursor-halo.is-active { opacity: 1; }

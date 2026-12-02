@@ -25,8 +25,6 @@
     }
 
     const themeToggle = $('#themeToggle');
-    const motionToggle = $('#motionToggle');
-    let motionPaused = storage.get('motion') === 'paused';
 
     function updateAppearance() {
         const dark = root.dataset.theme === 'dark';
@@ -44,28 +42,8 @@
         updateAppearance();
     }
 
-    function updateMotion() {
-        const paused = motionPaused;
-        root.dataset.motion = paused ? 'reduced' : 'full';
-        motionToggle.setAttribute('aria-pressed', String(paused));
-        const label = paused ? 'Activar animaciones' : 'Pausar animaciones';
-        motionToggle.setAttribute('aria-label', label);
-        motionToggle.title = label;
-        $('i', motionToggle).className = `fas fa-${paused ? 'play' : 'pause'}`;
-        document.dispatchEvent(new Event('portfolio:motion'));
-    }
-
-    function toggleMotion() {
-        motionPaused = !motionPaused;
-        storage.set('motion', motionPaused ? 'paused' : 'full');
-        updateMotion();
-        notify(motionPaused ? 'Animaciones pausadas. Tú marcas el ritmo.' : 'Animaciones activadas.');
-    }
-
     themeToggle.addEventListener('click', toggleTheme);
-    motionToggle.addEventListener('click', toggleMotion);
     updateAppearance();
-    updateMotion();
 
     const socialNames = { 'fa-instagram': 'Instagram', 'fa-linkedin-in': 'LinkedIn', 'fa-github': 'GitHub', 'fa-tiktok': 'TikTok', 'fa-envelope': 'Enviar correo' };
     $$('.social-icon').forEach(link => {
@@ -459,7 +437,6 @@
         { label: 'Descargar CV', icon: 'download', group: 'ACCIÓN', run: () => $('#downloadCV').click() },
         { label: 'Copiar correo electrónico', icon: 'copy', group: 'ACCIÓN', run: copyEmail },
         { label: 'Cambiar tema claro / oscuro', icon: 'circle-half-stroke', group: 'APARIENCIA', run: toggleTheme },
-        { label: 'Pausar / activar animaciones', icon: 'pause', group: 'APARIENCIA', run: toggleMotion },
         { label: 'Cambiar idioma ES / EN', icon: 'language', group: 'APARIENCIA', run: () => i18n.setLanguage(root.lang === 'es' ? 'en' : 'es') }
     ];
     let matchingActions = [];
@@ -700,7 +677,6 @@
 
     document.addEventListener('portfolio:language', () => {
         updateAppearance();
-        updateMotion();
         filterProjects();
         if (commandDialog.open) renderCommands();
         if (generatedSubject && subjectInput.value === generatedSubject.value) setSubject(generatedSubject.source, generatedSubject.params);

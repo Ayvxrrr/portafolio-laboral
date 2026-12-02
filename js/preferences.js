@@ -2,15 +2,12 @@
 (() => {
     const root = document.documentElement;
     root.dataset.accent = 'mono';
+    root.dataset.motion = 'full';
     try {
         const theme = localStorage.getItem('portfolio.theme');
         const language = localStorage.getItem('portfolio.language');
         if (['dark', 'light'].includes(theme)) root.dataset.theme = theme;
         if (['es', 'en'].includes(language)) root.lang = language;
-        const paused = localStorage.getItem('portfolio.motion') === 'paused';
-        root.dataset.motion = paused ? 'reduced' : 'full';
-    } catch {
-        root.dataset.motion = 'full';
-    }
+    } catch {}
     try { localStorage.setItem('portfolio.accent', 'mono'); } catch {}
 })();
