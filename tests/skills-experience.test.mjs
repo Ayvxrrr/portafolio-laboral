@@ -31,13 +31,18 @@ function fixture({ fine = true, motion = 'full', observe = true, featurePresent 
   }
   const cards = [ ['html','javascript','react','angular'], ['node','php','python','java'], ['sql','mongo','aws','docker'] ].map(keys => {
     const card = element();
+    card.activeIcon = { children: [], replaceChildren(...icons) { this.children = icons; } };
     card.buttons = keys.map((tech, index) => {
       const button = element({ tech }), item = element();
+      const iconNames = ['html', 'docker'].includes(tech) ? [tech, `${tech}-extra`] : [tech];
+      button.icon = { children: iconNames.map(name => ({ name, cloneNode() { return { name: this.name }; } })) };
       button.setAttribute('aria-pressed', String(index === 0));
       button.closest = () => item;
+      button.querySelector = selector => selector === '.skill-tech-icon' ? button.icon : null;
       return button;
     });
     card.querySelectorAll = () => card.buttons;
+    card.querySelector = selector => selector === '.skill-selected-icon' ? card.activeIcon : null;
     return card;
   });
   const choices = ['javascript','php','python','java','sql'].map(languageKey => element({ languageKey }));
@@ -69,7 +74,7 @@ function fixture({ fine = true, motion = 'full', observe = true, featurePresent 
   };
 }
 
-test('cada tecnología mantiene su selección visual sin añadir descripciones', () => {
+test('cada tecnología actualiza la selección y el icono de su categoría', () => {
   const app = fixture();
   for (const card of app.cards) {
     for (const button of card.buttons) {
@@ -77,15 +82,22 @@ test('cada tecnología mantiene su selección visual sin añadir descripciones',
       assert.equal(card.dataset.selectedTech, button.dataset.tech);
       assert.equal(card.buttons.filter(item => item.getAttribute('aria-pressed') === 'true').length, 1);
       assert.equal(button.getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(card.activeIcon.children.map(icon => icon.name), button.icon.children.map(icon => icon.name));
     }
   }
   assert.equal(app.cards[0].dataset.selectedTech, 'angular');
   assert.equal(app.cards[1].dataset.selectedTech, 'java');
 });
 
-test('los lenguajes muestran únicamente nombre y porcentaje sin panel adicional', () => {
+test('los lenguajes muestran sus iconos y nombres sin porcentajes ni panel adicional', () => {
   assert.doesNotMatch(html, /id="languageFeature"|LENGUAJE EN FOCO|DISTINTOS LENGUAJES\. UNA MISMA IDEA\.|Elige uno\. Explora su papel en el stack\./);
-  assert.equal([...html.matchAll(/class="language-chart language-choice" role="listitem"/g)].length, 5);
+  const languages = html.slice(html.indexOf('<div class="programming-languages'), html.indexOf('<section id="projects"'));
+  assert.equal([...languages.matchAll(/class="language-chart language-choice" role="listitem"/g)].length, 5);
+  assert.equal([...languages.matchAll(/class="chart-circle" aria-hidden="true"/g)].length, 5);
+  assert.deepEqual([...languages.matchAll(/<i class="(?:fab|fas) (fa-[\w-]+) language-icon"><\/i><\/span><span class="language-name">([^<]+)<\/span>/g)].map(match => [match[1], match[2]]), [
+    ['fa-js', 'JavaScript'], ['fa-php', 'PHP'], ['fa-python', 'Python'], ['fa-java', 'Java'], ['fa-database', 'SQL']
+  ]);
+  assert.doesNotMatch(languages, /%|data-percent|chart-value|aria-valuenow|role="progressbar"/);
   const app = fixture({ featurePresent: false });
   app.document.hidden = true;
   assert.doesNotThrow(() => app.event('visibilitychange'));
@@ -101,6 +113,8 @@ test('el teclado explora tecnologías con flechas, Inicio y Fin sin salir de la 
   assert.equal(state.focused, buttons[0]);
   buttons[0].fire('keydown', { key: 'ArrowDown' });
   assert.equal(state.focused, buttons[1]);
+  assert.equal(cards[0].dataset.selectedTech, 'javascript');
+  assert.deepEqual(cards[0].activeIcon.children.map(icon => icon.name), ['javascript']);
   buttons[1].fire('keydown', { key: 'End' });
   assert.equal(state.focused, buttons[3]);
 });
@@ -207,9 +221,27 @@ test('pausar animaciones también cancela la transición nativa del monograma', 
   assert.ok(app.state.cancellations > before);
 });
 
-test('se mantienen los porcentajes y se incluyen los nuevos recursos en HTML y caché', async () => {
-  assert.deepEqual([...html.matchAll(/class="progress-bar" data-width="(\d+)"/g)].map(match => Number(match[1])), [95,90,85,80,85,90,75,70,90,80,75,85]);
-  assert.deepEqual([...html.matchAll(/class="chart-circle" data-percent="(\d+)"/g)].map(match => Number(match[1])), [90,90,85,80,75]);
+test('las habilidades conservan sus nombres y categorías sin porcentajes', () => {
+  const deck = html.slice(html.indexOf('<div class="row g-4 skills-deck">'), html.indexOf('<div class="programming-languages'));
+  assert.deepEqual([...deck.matchAll(/<h4>([^<]+)<\/h4>/g)].map(match => match[1]), ['Frontend', 'Backend', 'DB & DevOps']);
+  assert.deepEqual([...deck.matchAll(/class="skill-name">([^<]+)<\/span>/g)].map(match => match[1]), [
+    'HTML5 / CSS3', 'JavaScript ES6+', 'React.js', 'Angular',
+    'Node.js / Express', 'PHP', 'Python', 'Java Spring Boot',
+    'MySQL / PostgreSQL', 'MongoDB', 'AWS Services', 'Docker / Git'
+  ]);
+  assert.equal([...deck.matchAll(/class="skill-tech-icon(?: is-pair)?" aria-hidden="true"/g)].length, 12);
+  assert.equal([...deck.matchAll(/class="skill-selected-icon" aria-hidden="true"/g)].length, 3);
+  assert.equal([...deck.matchAll(/class="skill-select-icon" aria-hidden="true"/g)].length, 12);
+  assert.doesNotMatch(deck, /%|data-(?:percent|width)|skill-percent|skill-progress|progress-bar|aria-valuenow|role="progressbar"/);
+});
+
+test('los estilos interactivos y los recursos se conservan en caché', async () => {
+  const css = await readFile(new URL('../css/skills-experience.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /conic-gradient\([^;]*--percent/);
+  assert.match(css, /\.skill-trigger\[aria-pressed="true"\] \.skill-tech-icon/);
+  assert.match(css, /\.skill-trigger:focus-visible/);
+  assert.match(css, /:root\[data-motion="full"\] #skills \.skill-trigger\[aria-pressed="true"\] \.skill-tech-icon/);
+  assert.match(css, /:root\[data-motion="full"\] #skills \.language-choice \.chart-circle::after\s*\{\s*animation:\s*skills-orbit/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   for (const asset of ['css/skills-experience.css', 'css/replica.css', 'css/extras.css', 'js/skills-experience.js', 'js/i18n.js', 'js/script.js', 'js/enhancements.js']) {
     const versioned = html.match(new RegExp(asset.replaceAll('.', '\\.') + '\\?v=\\d+'))?.[0];

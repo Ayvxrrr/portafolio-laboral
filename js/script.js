@@ -142,18 +142,6 @@
     observeOnce($$('.stat-number[data-count]'), element => {
         animateNumber(Number(element.dataset.count), value => { element.textContent = `${Math.round(value)}+`; });
     });
-    observeOnce($$('.progress-bar[data-width]'), bar => {
-        bar.style.width = `${bar.dataset.width}%`;
-        bar.setAttribute('role', 'progressbar');
-        bar.setAttribute('aria-valuenow', bar.dataset.width);
-        bar.setAttribute('aria-valuemin', '0');
-        bar.setAttribute('aria-valuemax', '100');
-        bar.setAttribute('aria-label', $('.skill-name', bar.closest('.skill-item')).textContent);
-    });
-    observeOnce($$('.chart-circle[data-percent]'), circle => {
-        animateNumber(Number(circle.dataset.percent), value => circle.style.setProperty('--percent', value.toFixed(1)));
-    });
-
     const cards = $$('.certificate-card, .skill-category-card, .project-card, .contact-form-container');
     cards.forEach(card => card.classList.add('spotlight-card'));
     cards.forEach(card => {

@@ -23,7 +23,13 @@
 
         function selectTechnology(card, key) {
             const buttons = [...card.querySelectorAll('.skill-trigger')];
-            if (!buttons.some(button => button.dataset.tech === key)) return;
+            const active = buttons.find(button => button.dataset.tech === key);
+            if (!active) return;
+            if (card.dataset.selectedTech !== key) {
+                const selectedIcon = card.querySelector('.skill-selected-icon');
+                const sourceIcon = active.querySelector('.skill-tech-icon');
+                if (selectedIcon && sourceIcon) selectedIcon.replaceChildren(...[...sourceIcon.children].map(icon => icon.cloneNode(true)));
+            }
             card.dataset.selectedTech = key;
             buttons.forEach(button => {
                 const selected = button.dataset.tech === key;
