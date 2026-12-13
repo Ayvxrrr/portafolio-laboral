@@ -352,7 +352,7 @@
             button.addEventListener('click', () => { quality = value; $$('[data-quality]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.quality === quality))); try { localStorage.setItem('portfolio.quality', quality); } catch {} document.dispatchEvent(new CustomEvent('portfolio:quality', { detail: { quality } })); invalidate(); }); qualityControl.append(button);
         });
         $('.about-presentation').append(qualityControl);
-        [['aboutCanvas', 'about'], ['contactCanvas', 'contact']].forEach(([id, mode]) => {
+        [['aboutCanvas', 'about'], ['contactCanvas', 'contact'], ['skillsCanvas', 'contact']].forEach(([id, mode]) => {
             const element = document.getElementById(id), context = element?.getContext('2d');
             if (context) canvases.push({ element, context, mode, visible: false, width: 0, height: 0 });
         });

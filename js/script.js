@@ -171,8 +171,12 @@
             const interactive = Boolean(event.target.closest('a, button, input, textarea'));
             halo.classList.add('is-active');
             halo.classList.toggle('is-hovering', interactive);
-            const halfSize = halo.offsetWidth / 2;
-            halo.style.transform = `translate3d(${event.clientX - halfSize}px, ${event.clientY - halfSize}px, 0)`;
+            if (event.target.closest('.portrait-links a')) {
+                halo.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
+            } else {
+                const halfSize = halo.offsetWidth / 2;
+                halo.style.transform = `translate3d(${event.clientX - halfSize}px, ${event.clientY - halfSize}px, 0)`;
+            }
         });
     }, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => halo.classList.remove('is-active'));

@@ -193,14 +193,14 @@
                     vec2 delta = (clipPosition.xy / clipPosition.w - uPointer) * vec2(uAspect, 1.0);
                     float seed = fract(dot(position, vec3(13.73, 27.19, 8.51)));
                     float distanceToPointer = length(delta);
-                    float influence = uInteraction * assembled * 0.085 / (distanceToPointer + 0.13);
+                    float influence = uInteraction * assembled * 0.18 / (distanceToPointer + 0.13);
                     vec3 direction = normalize(vec3(delta, (seed - 0.5) * 0.12) + vec3(0.0001));
                     point += direction * influence * (0.75 + seed * 0.5);
                     viewPosition = modelViewMatrix * vec4(point, 1.0);
                     gl_Position = projectionMatrix * viewPosition;
-                    float size = clamp(1.3 * uHeight / 600.0 * 8.0 / max(1.0, -viewPosition.z), 0.8, 1.6);
+                    float size = clamp(1.45 * uHeight / 600.0 * 8.0 / max(1.0, -viewPosition.z), 0.9, 1.9);
                     gl_PointSize = max(1.0, size * uPixelRatio);
-                    vAlpha = mix(0.65, mix(0.4, 1.0, smoothstep(-0.65, 0.65, facing.z)), assembled);
+                    vAlpha = mix(0.65, mix(0.65, 1.0, smoothstep(-0.65, 0.65, facing.z)), assembled);
                 }
             `,
             fragmentShader: `
@@ -214,7 +214,7 @@
             `
         });
         const robot = new THREE.Points(geometry, material); robot.frustumCulled = false; scene.add(robot);
-        const presets = { low: { points: 11000, ratio: 1.25 }, medium: { points: 20000, ratio: 1.75 }, high: { points: count, ratio: 2 } };
+        const presets = { low: { points: 11000, ratio: 1.25 }, medium: { points: 23000, ratio: 1.75 }, high: { points: count, ratio: 2 } };
         const pose = { pointerX: 0, pointerY: 0, interaction: 0, rotation: -.35, tilt: 0 };
         let width = 0, height = 0, sizeDirty = true, quality = '', density = 1, resolution = 1;
         let rendered = false, disposed = false, last = 0, clock = 0, frames = 0, telemetryAt = 0, fps = 0;
@@ -234,7 +234,8 @@
             if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
             renderer.setSize(width, height, false);
             camera.aspect = width / height;
-            camera.position.set(-.18, 0, Math.max(6.85, 4.1 / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(43 / 2))));
+            const landscape = Math.max(0, Math.min(1, (camera.aspect - .65) / .85));
+            camera.position.set(-.18, 0, Math.max(6.85, 4.1 / camera.aspect) * (1 + .3 * landscape) / (2 * Math.tan(THREE.MathUtils.degToRad(43 / 2))));
             camera.updateProjectionMatrix();
             geometry.setDrawRange(0, Math.max(1, Math.floor(Math.min(count, preset.points) * density)));
             material.uniforms.uPixelRatio.value = ratio;
@@ -254,9 +255,10 @@
             const ease = !rendered || !motion ? 1 : 1 - Math.exp(-elapsed / 100);
             const follow = (key, value) => { pose[key] += (value - pose[key]) * ease; };
             follow('pointerX', pointerX); follow('pointerY', pointerY);
-            follow('interaction', motion && pointerActive ? 1 : 0);
-            follow('rotation', -.35 + (motion ? (progress - .5) * Math.PI * 1.2 + clock * .22 + pointerX * .15 : 0));
-            follow('tilt', motion ? pointerY * .16 : 0);
+            const interactionEase = !rendered || !motion ? 1 : 1 - Math.exp(-elapsed / 300);
+            pose.interaction += ((motion && pointerActive ? 1 : 0) - pose.interaction) * interactionEase;
+            follow('rotation', -.35 + (motion ? (progress - .5) * Math.PI * 1.2 + clock * .28 + (pointerActive ? pointerX * .15 : 0) : 0));
+            follow('tilt', motion && pointerActive ? pointerY * .16 : 0);
             material.uniforms.uPointer.value.set(pose.pointerX, pose.pointerY);
             material.uniforms.uInteraction.value = pose.interaction;
             material.uniforms.uAssembly.value = motion ? Math.max(0, Math.min(1, assembly)) : 1;
@@ -280,6 +282,7 @@
             if (!rendered || now - telemetryAt > 250) {
                 canvas.dataset.particleCount = String(geometry.drawRange.count);
                 canvas.dataset.rotation = pose.rotation.toFixed(3); canvas.dataset.scatter = pose.interaction.toFixed(3);
+                canvas.dataset.assembly = material.uniforms.uAssembly.value.toFixed(3);
                 canvas.dataset.quality = quality; canvas.dataset.fps = String(Math.round(fps)); telemetryAt = now;
             }
             rendered = true;

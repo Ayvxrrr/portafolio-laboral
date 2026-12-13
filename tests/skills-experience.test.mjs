@@ -5,245 +5,282 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../js/skills-experience.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const css = await readFile(new URL('../css/skills-experience.css', import.meta.url), 'utf8');
 const i18n = await readFile(new URL('../js/i18n.js', import.meta.url), 'utf8');
 const entries = vm.runInNewContext(i18n.slice(i18n.indexOf('    const entries = '), i18n.indexOf('    ];') + 6) + '\nentries');
 const english = new Map(entries);
+const languageItems = [...source.matchAll(/\{ key: '([^']+)', name: '([^']+)', icon: '([^']+)' \}/g)]
+  .map(([, key, name, icon]) => ({ key, name, icon }));
 
-function fixture({ fine = true, motion = 'full', observe = true, featurePresent = true } = {}) {
-  const events = new Map(), frames = new Map(), bindings = new Map();
-  let frameId = 0, observer;
-  const state = { fine, language: 'es', focused: null, animations: 0, cancellations: 0 };
+function fixture({ fine = true, reduced = false, observe = true, languagePresent = true } = {}) {
+  const events = new Map(), timers = new Map(), windowEvents = new Map();
+  let timerId = 0, observer, hiddenView = false;
+  const state = { fine, reduced, focused: null, language: 'es', animations: 0, cancellations: 0, lastAnimation: null };
   function element(dataset = {}) {
-    const handlers = new Map(), attributes = new Map(), classes = new Set(), styles = new Map();
+    const handlers = new Map(), attributes = new Map(), classes = new Set();
     return {
       dataset, textContent: '',
-      classList: { toggle: (name, active) => active ? classes.add(name) : classes.delete(name), contains: name => classes.has(name) },
-      style: { setProperty: (name, value) => styles.set(name, value), removeProperty: name => styles.delete(name), getPropertyValue: name => styles.get(name) || '' },
+      classList: {
+        toggle(name, active) { active ? classes.add(name) : classes.delete(name); },
+        contains: name => classes.has(name)
+      },
       setAttribute: (name, value) => attributes.set(name, value), getAttribute: name => attributes.get(name),
-      addEventListener: (name, handler) => handlers.set(name, handler),
-      fire(name, event = {}) { return handlers.get(name)?.({ preventDefault() {}, ...event }); },
-      focus() { state.focused = this; this.fire('focus'); },
-      scrollIntoView(options) { this.scroll = options; },
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener(name, callback) { handlers.set(name, [...(handlers.get(name) || []), callback]); },
+      fire(name, event = {}) { (handlers.get(name) || []).forEach(callback => callback({ preventDefault() {}, ...event })); },
+      contains: () => false,
+      getBoundingClientRect: () => ({ top: 0, bottom: 200, width: hiddenView ? 0 : 200 }),
       getAnimations: () => [{ cancel() { state.cancellations++; } }],
-      animate() { state.animations++; }
+      animate(keyframes, options) { state.animations++; state.lastAnimation = { keyframes, options }; }
     };
   }
-  const cards = [ ['html','javascript','react','angular'], ['node','php','python','java'], ['sql','mongo','aws','docker'] ].map(keys => {
-    const card = element();
-    card.activeIcon = { children: [], replaceChildren(...icons) { this.children = icons; } };
-    card.buttons = keys.map((tech, index) => {
-      const button = element({ tech }), item = element();
-      const iconNames = ['html', 'docker'].includes(tech) ? [tech, `${tech}-extra`] : [tech];
-      button.icon = { children: iconNames.map(name => ({ name, cloneNode() { return { name: this.name }; } })) };
-      button.setAttribute('aria-pressed', String(index === 0));
-      button.closest = () => item;
-      button.querySelector = selector => selector === '.skill-tech-icon' ? button.icon : null;
+  const graphic = name => ({ name, cloneNode() { return graphic(this.name); } });
+  const display = () => Object.assign(element(), { children: [], replaceChildren(...icons) { this.children = icons; } });
+  const techArea = element(), skillIcon = display(), skillName = element(), skillCategory = element(), skillIndex = element(), groupIndex = element();
+  const data = [
+    ['Frontend', [['html','HTML5 / CSS3'], ['javascript','JavaScript ES6+'], ['react','React.js'], ['angular','Angular']]],
+    ['Backend', [['node','Node.js / Express'], ['php','PHP'], ['python','Python'], ['java','Java Spring Boot']]],
+    ['DB & DevOps', [['sql','MySQL / PostgreSQL'], ['mongo','MongoDB'], ['aws','AWS Services'], ['docker','Docker / Git']]]
+  ];
+  const lanes = data.map(([title, items]) => {
+    const lane = element();
+    lane.querySelector = selector => selector === 'h4' ? { textContent: title } : null;
+    lane.buttons = items.map(([tech, label]) => {
+      const button = element({ tech });
+      const icon = { children: (['html','docker'].includes(tech) ? [tech, `${tech}-extra`] : [tech]).map(graphic) };
+      const name = { textContent: label };
+      button.icon = icon;
+      button.setAttribute('aria-pressed', String(tech === 'html'));
+      button.querySelector = selector => selector === '.skill-tech-icon' ? icon : selector === '.skill-name' ? name : null;
+      button.closest = () => lane;
+      button.focus = () => { state.focused = button; techArea.fire('focusin'); button.fire('focus'); };
       return button;
     });
-    card.querySelectorAll = () => card.buttons;
-    card.querySelector = selector => selector === '.skill-selected-icon' ? card.activeIcon : null;
-    return card;
+    return lane;
   });
-  const choices = ['javascript','php','python','java','sql'].map(languageKey => element({ languageKey }));
-  const elements = new Map(['languageFeature','languageMonogram','languageFeatureTitle','languageFeatureDescription','languageFeatureUsage','nextLanguage'].map(id => [`#${id}`, element()]));
-  const panels = [...cards, elements.get('#languageFeature')];
+  const buttons = lanes.flatMap(lane => lane.buttons);
+  techArea.contains = target => buttons.includes(target);
+  techArea.querySelectorAll = selector => selector === '.skill-trigger' ? buttons : selector === '.skill-lane' ? lanes : [];
+  techArea.querySelector = selector => ({
+    '.skill-display-icon': skillIcon, '.skill-display-name': skillName, '.skill-display-category': skillCategory,
+    '.reactor-index': skillIndex, '.reactor-group-index': groupIndex
+  })[selector];
+
+  const languageArea = element(), languageDisplay = element(), languageUniverse = element();
+  const languageIcon = display(), languageName = element(), languageBackdrop = element(), languageLockup = element();
+  languageArea.contains = target => target === languageDisplay;
+  languageArea.querySelectorAll = () => [];
+  languageArea.querySelector = selector => ({
+    '.language-display-icon': languageIcon, '.language-display-name': languageName,
+    '.language-backdrop': languageBackdrop, '.language-lockup': languageLockup,
+    '.language-display': languageDisplay, '.language-universe': languageUniverse
+  })[selector];
+
+  const toggle = element(), toggleLabel = element(), toggleIcon = element();
+  toggle.querySelector = selector => selector === 'span' ? toggleLabel : toggleIcon;
   const section = element();
-  section.querySelector = selector => !featurePresent && ['#languageFeature', '#languageMonogram'].includes(selector) ? null : elements.get(selector);
-  section.querySelectorAll = selector => ({ '.skill-category-card': cards, '.language-choice': choices, '.skill-panel': panels })[selector];
-  const media = { get matches() { return state.fine; }, addEventListener: (name, handler) => events.set('media:' + name, handler) };
-  const document = { readyState: 'complete', hidden: false, documentElement: { dataset: { motion } }, getElementById: () => section, addEventListener: (name, handler) => events.set(name, handler) };
-  const translated = value => state.language === 'en' ? english.get(value) || value : value;
-  const window = { portfolioI18n: { text(el, value) { bindings.set(el, value); el.textContent = translated(value); } } };
-  if (observe) window.IntersectionObserver = class {
-    constructor(callback) { observer = callback; }
-    observe() {}
+  section.closest = () => hiddenView ? section : null;
+  section.querySelector = selector => ({
+    '#skillsMotionToggle': toggle, '.skill-explorer': techArea, '.skills-languages': languagePresent ? languageArea : null
+  })[selector];
+  section.querySelectorAll = () => [skillIcon, skillName, languageIcon, languageName];
+  const fineMedia = { get matches() { return state.fine; }, addEventListener: (name, handler) => events.set('fine:' + name, handler) };
+  const reducedMedia = { get matches() { return state.reduced; }, addEventListener: (name, handler) => events.set('reduced:' + name, handler) };
+  const document = {
+    readyState: 'complete', hidden: false, activeElement: null, documentElement: { dataset: { motion: 'full' } },
+    getElementById: () => section,
+    createElement: tagName => Object.assign(element(), { tagName, className: '' }),
+    addEventListener: (name, handler) => events.set(name, handler),
+    dispatchEvent(event) { events.get(event.type)?.(event); }
   };
+  let labelSource;
+  const window = { portfolioI18n: { text(el, value) { labelSource = value; el.textContent = state.language === 'en' ? english.get(value) || value : value; } } };
+  if (observe) window.IntersectionObserver = class { constructor(callback) { observer = callback; } observe() {} };
   vm.runInNewContext(source, {
-    document, window, matchMedia: () => media, Element: { prototype: { animate() {} } },
-    IntersectionObserver: window.IntersectionObserver,
-    requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
-    cancelAnimationFrame(id) { frames.delete(id); }
+    document, window, IntersectionObserver: window.IntersectionObserver,
+    matchMedia: query => query.includes('prefers-reduced-motion') ? reducedMedia : fineMedia,
+    CustomEvent: class { constructor(type) { this.type = type; } },
+    setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    addEventListener(name, callback) { windowEvents.set(name, callback); },
+    innerHeight: 800
   });
   return {
-    cards, choices, panels, elements, section, state, document, frames,
-    event: name => events.get(name)?.(),
-    frame() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback()); },
-    visible(panel, active) { observer([{ target: panel, isIntersecting: active }]); },
-    language(language) { state.language = language; bindings.forEach((value, el) => { el.textContent = translated(value); }); }
+    techArea, lanes, buttons, skillIcon, skillName, skillCategory, skillIndex, groupIndex,
+    languageItems, languageArea, languageDisplay, languageIcon, languageName, languageBackdrop, toggle, toggleLabel, section, state, document, timers,
+    visible(group, active) { observer([{ target: group, isIntersecting: active }]); },
+    entries(entries) { observer(entries); },
+    event(name, event) { events.get(name)?.(event); },
+    advance(delay) {
+      const entry = [...timers].find(([, item]) => item.delay === delay);
+      assert.ok(entry, `temporizador ${delay}`);
+      timers.delete(entry[0]); entry[1].callback();
+    },
+    language(value) { state.language = value; toggleLabel.textContent = value === 'en' ? english.get(labelSource) : labelSource; },
+    setHiddenView(value) { hiddenView = value; },
+    scroll() { windowEvents.get('scroll')?.(); }
   };
 }
 
-test('cada tecnología actualiza la selección y el icono de su categoría', () => {
+test('solo se muestran los cinco lenguajes, sin el apartado de habilidades técnicas', () => {
+  const section = html.slice(html.indexOf('<section id="skills"'), html.indexOf('<section id="projects"'));
+  assert.doesNotMatch(section, /Habilidades técnicas|class="skill-explorer"/);
+  assert.deepEqual(languageItems.map(language => language.name), ['JavaScript','PHP','Python','Java','SQL']);
+  assert.doesNotMatch(section, /class="language-choice"|class="language-charts"/);
+  assert.match(section, /class="language-display" role="group"[^>]*tabindex="0"/);
+  assert.doesNotMatch(section, /class="language-index"/);
+  assert.match(section, /class="language-lockup"/);
+  assert.doesNotMatch(section, /%|data-percent|chart-value|aria-valuenow|role="progressbar"/);
+});
+
+test('el selector de lenguajes tiene una escena interactiva y controles accesibles', () => {
+  assert.doesNotMatch(html, /class="skill-category-card|class="language-chart language-choice/);
+  assert.match(html, /class="language-backdrop"/);
+  assert.match(css, /#skills \.language-lockup\s*\{[^}]*rotateX\(var\(--language-tilt-y\)\).*rotateY\(var\(--language-tilt-x\)\)/);
+  assert.match(css, /#skills \.language-universe\s*\{[^}]*border:\s*0; background:\s*transparent; box-shadow:\s*none/);
+  assert.doesNotMatch(css, /language-lockup-outgoing/);
+});
+
+test('cada tecnología cambia la escultura y marca la categoría y posición correctas', () => {
   const app = fixture();
-  for (const card of app.cards) {
-    for (const button of card.buttons) {
-      button.fire('click');
-      assert.equal(card.dataset.selectedTech, button.dataset.tech);
-      assert.equal(card.buttons.filter(item => item.getAttribute('aria-pressed') === 'true').length, 1);
-      assert.equal(button.getAttribute('aria-pressed'), 'true');
-      assert.deepEqual(card.activeIcon.children.map(icon => icon.name), button.icon.children.map(icon => icon.name));
-    }
-  }
-  assert.equal(app.cards[0].dataset.selectedTech, 'angular');
-  assert.equal(app.cards[1].dataset.selectedTech, 'java');
-});
-
-test('los lenguajes muestran sus iconos y nombres sin porcentajes ni panel adicional', () => {
-  assert.doesNotMatch(html, /id="languageFeature"|LENGUAJE EN FOCO|DISTINTOS LENGUAJES\. UNA MISMA IDEA\.|Elige uno\. Explora su papel en el stack\./);
-  const languages = html.slice(html.indexOf('<div class="programming-languages'), html.indexOf('<section id="projects"'));
-  assert.equal([...languages.matchAll(/class="language-chart language-choice" role="listitem"/g)].length, 5);
-  assert.equal([...languages.matchAll(/class="chart-circle" aria-hidden="true"/g)].length, 5);
-  assert.deepEqual([...languages.matchAll(/<i class="(?:fab|fas) (fa-[\w-]+) language-icon"><\/i><\/span><span class="language-name">([^<]+)<\/span>/g)].map(match => [match[1], match[2]]), [
-    ['fa-js', 'JavaScript'], ['fa-php', 'PHP'], ['fa-python', 'Python'], ['fa-java', 'Java'], ['fa-database', 'SQL']
-  ]);
-  assert.doesNotMatch(languages, /%|data-percent|chart-value|aria-valuenow|role="progressbar"/);
-  const app = fixture({ featurePresent: false });
-  app.document.hidden = true;
-  assert.doesNotThrow(() => app.event('visibilitychange'));
-});
-
-test('el teclado explora tecnologías con flechas, Inicio y Fin sin salir de la categoría', () => {
-  const { cards, state } = fixture();
-  const buttons = cards[0].buttons;
-  buttons[0].fire('keydown', { key: 'ArrowUp' });
-  assert.equal(state.focused, buttons[3]);
-  assert.equal(cards[0].dataset.selectedTech, 'angular');
-  buttons[3].fire('keydown', { key: 'Home' });
-  assert.equal(state.focused, buttons[0]);
-  buttons[0].fire('keydown', { key: 'ArrowDown' });
-  assert.equal(state.focused, buttons[1]);
-  assert.equal(cards[0].dataset.selectedTech, 'javascript');
-  assert.deepEqual(cards[0].activeIcon.children.map(icon => icon.name), ['javascript']);
-  buttons[1].fire('keydown', { key: 'End' });
-  assert.equal(state.focused, buttons[3]);
-});
-
-test('los cinco lenguajes son seleccionables y el botón siguiente repite el ciclo', () => {
-  const { choices, elements } = fixture();
-  for (const button of choices) {
+  for (const [index, button] of app.buttons.entries()) {
     button.fire('click');
-    assert.equal(elements.get('#languageFeature').dataset.languageKey, button.dataset.languageKey);
-    assert.equal(choices.filter(item => item.getAttribute('aria-pressed') === 'true').length, 1);
+    assert.equal(app.techArea.dataset.selectedTech, button.dataset.tech);
+    assert.equal(app.buttons.filter(item => item.getAttribute('aria-pressed') === 'true').length, 1);
+    assert.deepEqual(app.skillIcon.children.map(item => item.name), button.icon.children.map(item => item.name));
+    assert.equal(app.skillName.textContent, button.querySelector('.skill-name').textContent);
+    assert.equal(app.skillIndex.textContent, `${String(index + 1).padStart(2, '0')} / 12`);
+    assert.equal(app.groupIndex.textContent, `0${Math.floor(index / 4) + 1} / 03`);
+    assert.equal(app.lanes.filter(lane => lane.classList.contains('is-active')).length, 1);
   }
-  elements.get('#nextLanguage').fire('click');
-  assert.equal(elements.get('#languageFeatureTitle').textContent, 'JavaScript');
+  assert.equal(app.skillCategory.textContent, 'DB & DevOps');
 });
 
-test('las flechas y los extremos del teclado actualizan el lenguaje y el foco', () => {
-  const { choices, state, elements } = fixture();
-  choices[0].fire('keydown', { key: 'ArrowLeft' });
-  assert.equal(state.focused, choices[4]);
-  assert.equal(elements.get('#languageFeatureTitle').textContent, 'SQL');
-  choices[4].fire('keydown', { key: 'Home' });
-  assert.equal(state.focused, choices[0]);
-  choices[0].fire('keydown', { key: 'ArrowDown' });
-  assert.equal(state.focused, choices[1]);
-  choices[1].fire('keydown', { key: 'End' });
-  assert.equal(state.focused, choices[4]);
-});
-
-test('tocar un lenguaje en móvil muestra su panel sin desplazar el foco del teclado', () => {
-  const mobile = fixture({ fine: false });
-  mobile.choices[1].fire('click', { detail: 1 });
-  assert.equal(mobile.elements.get('#languageFeature').scroll.block, 'start');
-  assert.equal(mobile.elements.get('#languageFeature').scroll.behavior, 'smooth');
-  assert.equal(mobile.state.focused, null);
-  const keyboard = fixture({ fine: false });
-  keyboard.choices[1].fire('click', { detail: 0 });
-  assert.equal(keyboard.elements.get('#languageFeature').scroll, undefined);
-  const reduced = fixture({ fine: false, motion: 'reduced' });
-  reduced.choices[1].fire('click', { detail: 1 });
-  assert.equal(reduced.elements.get('#languageFeature').scroll.behavior, 'instant');
-});
-
-test('todas las descripciones dinámicas están traducidas y conservan el idioma seleccionado', () => {
+test('los lenguajes cambian el título y el icono sin desplazar la página', () => {
   const app = fixture();
-  for (const button of app.choices) {
-    app.language('es'); button.fire('click');
-    for (const id of ['#languageFeatureDescription', '#languageFeatureUsage']) {
-      const spanish = app.elements.get(id).textContent;
-      app.language('en'); assert.equal(app.elements.get(id).textContent, english.get(spanish));
-      app.language('es');
-    }
+  for (const [index, language] of app.languageItems.entries()) {
+    if (index) app.languageDisplay.fire('keydown', { key: 'ArrowRight' });
+    assert.equal(app.languageArea.dataset.languageKey, language.key);
+    assert.equal(app.languageIcon.children[0].className, language.icon);
+    assert.equal(app.languageName.textContent, language.name);
+    assert.equal(app.languageBackdrop.textContent, `${language.name.toUpperCase()} / ${language.name.toUpperCase()} / ${language.name.toUpperCase()}`);
   }
+  assert.equal(app.state.lastAnimation.options.duration, 260);
+  assert.equal(app.state.lastAnimation.keyframes[0].transform, 'translateX(22px)');
+  assert.doesNotMatch(source, /scrollIntoView/);
+  assert.doesNotThrow(() => fixture({ languagePresent: false }));
 });
 
-test('las tarjetas no contienen subtítulos, pies explicativos ni controles a elementos eliminados', () => {
-  const deck = html.slice(html.indexOf('<div class="row g-4 skills-deck">'), html.indexOf('<div class="programming-languages'));
-  assert.doesNotMatch(deck, /<p\b|skill-card-detail|TechDetail|EN PRÁCTICA/);
-  assert.doesNotMatch(html, /skills-interaction-hint/);
-  assert.equal([...deck.matchAll(/class="skill-info skill-trigger"/g)].length, 12);
-});
-
-test('la inclinación solo usa un frame pendiente y se desactiva con tacto o movimiento reducido', () => {
-  const app = fixture(), panel = app.panels[0];
-  const move = { pointerType: 'mouse', clientX: 190, clientY: 10 };
-  panel.fire('pointermove', move); panel.fire('pointermove', move);
-  assert.equal(app.frames.size, 1);
-  app.frame();
-  assert.equal(panel.style.getPropertyValue('--panel-ry'), '2.25deg');
-  panel.fire('pointerleave');
-  assert.equal(panel.style.getPropertyValue('--panel-ry'), '');
-  panel.fire('pointermove', { ...move, pointerType: 'touch' });
-  assert.equal(app.frames.size, 0);
-  app.state.fine = false; panel.fire('pointermove', move);
-  assert.equal(app.frames.size, 0);
-  app.state.fine = true; app.document.documentElement.dataset.motion = 'reduced';
-  panel.fire('pointermove', move); app.choices[1].fire('click');
-  assert.equal(app.frames.size, 0);
-  assert.equal(app.state.animations, 0);
-});
-
-test('salir de pantalla o esconder la pestaña cancela frames y detiene efectos', () => {
-  const app = fixture(), panel = app.panels[0];
-  panel.fire('pointermove', { pointerType: 'mouse', clientX: 100, clientY: 10 });
-  app.visible(panel, false);
-  assert.equal(panel.dataset.inView, 'false');
-  assert.equal(app.frames.size, 0);
-  app.visible(panel, true);
-  assert.equal(panel.dataset.inView, 'true');
-  app.document.hidden = true; app.event('visibilitychange');
-  assert.equal(app.section.dataset.pageVisible, 'false');
-  assert.ok(app.state.cancellations > 0);
-  app.document.hidden = false; app.event('visibilitychange');
-  assert.equal(app.section.dataset.pageVisible, 'true');
-  const fallback = fixture({ observe: false });
-  assert.ok(fallback.panels.every(item => item.dataset.inView === 'true'));
-});
-
-test('pausar animaciones también cancela la transición nativa del monograma', () => {
+test('flechas, Inicio y Fin permiten explorar las dos escenas con teclado', () => {
   const app = fixture();
-  app.choices[1].fire('click');
-  assert.equal(app.state.animations, 1);
+  app.buttons[0].fire('keydown', { key: 'ArrowUp' });
+  assert.equal(app.state.focused, app.buttons[11]);
+  assert.equal(app.techArea.dataset.selectedTech, 'docker');
+  app.buttons[11].fire('keydown', { key: 'Home' });
+  assert.equal(app.state.focused, app.buttons[0]);
+  app.languageDisplay.fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(app.languageName.textContent, 'SQL');
+  app.languageDisplay.fire('keydown', { key: 'Home' });
+  assert.equal(app.languageName.textContent, 'JavaScript');
+  app.languageDisplay.fire('keydown', { key: 'End' });
+  assert.equal(app.languageName.textContent, 'SQL');
+});
+
+test('el gesto horizontal cambia de lenguaje sin controles de navegación', () => {
+  const app = fixture();
+  app.languageDisplay.fire('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 240, clientY: 100 });
+  app.languageDisplay.fire('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 160, clientY: 104 });
+  assert.equal(app.languageArea.dataset.languageKey, 'php');
+  app.languageDisplay.fire('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 100, clientY: 100 });
+  app.languageDisplay.fire('pointerup', { pointerId: 2, pointerType: 'touch', clientX: 180, clientY: 102 });
+  assert.equal(app.languageArea.dataset.languageKey, 'javascript');
+});
+
+test('ambas escenas avanzan automáticamente solo si están visibles y no se están usando', () => {
+  const app = fixture();
+  assert.equal(app.timers.size, 0);
+  app.entries([{ target: app.techArea, isIntersecting: true }, { target: app.languageArea, isIntersecting: true }]);
+  assert.equal(app.timers.size, 2);
+  app.advance(3600);
+  assert.equal(app.techArea.dataset.selectedTech, 'javascript');
+  app.advance(4200);
+  assert.equal(app.languageName.textContent, 'PHP');
+  app.buttons[2].fire('pointerenter', { pointerType: 'mouse' });
+  assert.equal(app.techArea.dataset.selectedTech, 'react');
+  assert.equal(app.timers.size, 1);
+  app.buttons[2].fire('pointerleave');
+  assert.equal(app.timers.size, 2);
+  app.buttons[3].focus();
+  assert.equal(app.timers.size, 1);
+  app.techArea.fire('focusout', { relatedTarget: app.buttons[2] });
+  assert.equal(app.timers.size, 1);
+  app.techArea.fire('focusout', { relatedTarget: null });
+  assert.equal(app.timers.size, 2);
+  app.visible(app.techArea, false); app.visible(app.languageArea, false);
+  assert.equal(app.timers.size, 0);
+});
+
+test('la pausa es local, traducible y respeta movimiento reducido', () => {
+  const app = fixture();
+  app.visible(app.techArea, true);
+  assert.equal(app.toggle.hidden, false);
+  assert.equal(app.toggleLabel.textContent, 'Pausar animación');
   const before = app.state.cancellations;
-  app.document.documentElement.dataset.motion = 'reduced'; app.event('portfolio:motion');
+  app.toggle.fire('click');
+  assert.equal(app.section.dataset.skillsMotion, 'paused');
+  assert.equal(app.toggleLabel.textContent, 'Reanudar animación');
+  assert.equal(app.timers.size, 0);
   assert.ok(app.state.cancellations > before);
+  app.language('en');
+  assert.equal(app.toggleLabel.textContent, 'Resume animation');
+  app.toggle.fire('click');
+  assert.equal(app.section.dataset.skillsMotion, 'playing');
+  assert.equal(app.toggleLabel.textContent, 'Pause animation');
+  assert.equal(app.timers.size, 1);
+  app.event('reduced:change', { matches: true });
+  assert.equal(app.section.dataset.skillsMotion, 'paused');
+  assert.equal(app.timers.size, 0);
+  const reduced = fixture({ reduced: true });
+  assert.equal(reduced.section.dataset.skillsMotion, 'paused');
+  reduced.visible(reduced.techArea, true);
+  assert.equal(reduced.timers.size, 0);
+  const animations = reduced.state.animations;
+  reduced.buttons[2].fire('click');
+  assert.equal(reduced.state.animations, animations);
 });
 
-test('las habilidades conservan sus nombres y categorías sin porcentajes', () => {
-  const deck = html.slice(html.indexOf('<div class="row g-4 skills-deck">'), html.indexOf('<div class="programming-languages'));
-  assert.deepEqual([...deck.matchAll(/<h4>([^<]+)<\/h4>/g)].map(match => match[1]), ['Frontend', 'Backend', 'DB & DevOps']);
-  assert.deepEqual([...deck.matchAll(/class="skill-name">([^<]+)<\/span>/g)].map(match => match[1]), [
-    'HTML5 / CSS3', 'JavaScript ES6+', 'React.js', 'Angular',
-    'Node.js / Express', 'PHP', 'Python', 'Java Spring Boot',
-    'MySQL / PostgreSQL', 'MongoDB', 'AWS Services', 'Docker / Git'
-  ]);
-  assert.equal([...deck.matchAll(/class="skill-tech-icon(?: is-pair)?" aria-hidden="true"/g)].length, 12);
-  assert.equal([...deck.matchAll(/class="skill-selected-icon" aria-hidden="true"/g)].length, 3);
-  assert.equal([...deck.matchAll(/class="skill-select-icon" aria-hidden="true"/g)].length, 12);
-  assert.doesNotMatch(deck, /%|data-(?:percent|width)|skill-percent|skill-progress|progress-bar|aria-valuenow|role="progressbar"/);
+test('pestaña oculta, cambio de vista y salida de pantalla detienen las tareas', () => {
+  const app = fixture();
+  app.visible(app.techArea, true);
+  app.document.hidden = true; app.event('visibilitychange');
+  assert.equal(app.timers.size, 0);
+  assert.equal(app.section.dataset.pageVisible, 'false');
+  app.document.hidden = false; app.event('visibilitychange');
+  assert.equal(app.timers.size, 1);
+  app.setHiddenView(true); app.event('portfolio:view');
+  assert.equal(app.timers.size, 0);
+  app.setHiddenView(false); app.event('portfolio:view');
+  assert.equal(app.timers.size, 1);
+  app.visible(app.techArea, false);
+  assert.equal(app.timers.size, 0);
+  const fallback = fixture({ observe: false });
+  assert.equal(fallback.techArea.dataset.inView, 'true');
+  assert.equal(fallback.languageArea.dataset.inView, 'true');
+  fallback.setHiddenView(true); fallback.event('portfolio:view');
+  assert.equal(fallback.techArea.dataset.inView, 'false');
+  assert.equal(fallback.timers.size, 0);
+  fallback.setHiddenView(false); fallback.event('portfolio:view');
+  assert.equal(fallback.timers.size, 2);
 });
 
-test('los estilos interactivos y los recursos se conservan en caché', async () => {
-  const css = await readFile(new URL('../css/skills-experience.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /conic-gradient\([^;]*--percent/);
-  assert.match(css, /\.skill-trigger\[aria-pressed="true"\] \.skill-tech-icon/);
+test('la animación se limita a zonas visibles y las versiones coinciden en la caché', async () => {
   assert.match(css, /\.skill-trigger:focus-visible/);
-  assert.match(css, /:root\[data-motion="full"\] #skills \.skill-trigger\[aria-pressed="true"\] \.skill-tech-icon/);
-  assert.match(css, /:root\[data-motion="full"\] #skills \.language-choice \.chart-circle::after\s*\{\s*animation:\s*skills-orbit/);
+  assert.match(css, /\.language-display:focus-visible/);
+  assert.match(css, /data-skills-motion="playing".*data-in-view="true".*reactor-sphere/);
+  assert.match(css, /data-page-visible="false".*language-backdrop/);
+  assert.equal(english.get('Pausar animación'), 'Pause animation');
+  assert.equal(english.get('Reanudar animación'), 'Resume animation');
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  for (const asset of ['css/skills-experience.css', 'css/replica.css', 'css/extras.css', 'js/skills-experience.js', 'js/i18n.js', 'js/script.js', 'js/enhancements.js']) {
+  for (const asset of ['css/skills-experience.css', 'css/replica.css', 'css/extras.css', 'js/skills-experience.js', 'js/replica-experience.js', 'js/i18n.js', 'js/script.js', 'js/enhancements.js']) {
     const versioned = html.match(new RegExp(asset.replaceAll('.', '\\.') + '\\?v=\\d+'))?.[0];
     assert.ok(versioned, asset);
     assert.ok(worker.includes(`'${versioned}'`), versioned);

@@ -9,6 +9,8 @@
     const pointer = { x: 0, y: 0, active: false };
     let visible = false, frame = 0, robot = null, attempted = false, progress = .5, measureNeeded = true, bounds = null, assemblyStarted = 0;
     let motionEnabled = document.documentElement.dataset.motion !== 'reduced';
+    stage.dataset.inView = 'false';
+    stage.dataset.pageVisible = String(!document.hidden);
 
     function readQuality() {
         try {
@@ -97,8 +99,14 @@
     stage.addEventListener('pointercancel', releasePointer);
     addEventListener('scroll', invalidate, { passive: true });
     addEventListener('resize', () => { robot?.resize(); invalidate(); }, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else invalidate(); });
-    document.addEventListener('portfolio:view', () => { if (stage.closest('[hidden]')) { visible = false; stop(); } else { if (!('IntersectionObserver' in window)) visible = true; invalidate(); } });
+    document.addEventListener('visibilitychange', () => {
+        stage.dataset.pageVisible = String(!document.hidden);
+        if (document.hidden) { releasePointer(); stop(); } else invalidate();
+    });
+    document.addEventListener('portfolio:view', () => {
+        if (stage.closest('[hidden]')) { visible = false; stage.dataset.inView = 'false'; releasePointer(); stop(); }
+        else { if (!('IntersectionObserver' in window)) { visible = true; stage.dataset.inView = 'true'; } invalidate(); }
+    });
     document.addEventListener('portfolio:quality', event => { selectedQuality = event.detail.quality; invalidate(); });
     addEventListener('storage', event => { if (event.key === 'portfolio.quality') { selectedQuality = readQuality(); invalidate(); } });
     document.addEventListener('portfolio:motion', () => {
@@ -110,20 +118,24 @@
 
     if ('IntersectionObserver' in window) {
         // Precargo el busto cerca de la vista; fuera de pantalla no dibujo nada xd.
-        const preload = new IntersectionObserver(([entry]) => {
-            if (entry.isIntersecting) { loadRobot(); preload.disconnect(); }
+        const preload = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) { loadRobot(); preload.disconnect(); }
         }, { rootMargin: '200px' });
         preload.observe(stage);
-        const observer = new IntersectionObserver(([entry]) => {
+        const observer = new IntersectionObserver(entries => {
+            const entry = entries.at(-1);
+            if (!entry) return;
             visible = entry.isIntersecting;
+            stage.dataset.inView = String(visible);
             if (visible) {
                 loadRobot();
                 invalidate();
-            } else { assemblyStarted = 0; stop(); }
+            } else { assemblyStarted = 0; releasePointer(); stop(); }
         });
         observer.observe(stage);
     } else {
         visible = true;
+        stage.dataset.inView = 'true';
         measure();
         loadRobot();
     }

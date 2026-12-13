@@ -128,7 +128,8 @@
 .resume-download { position: relative; z-index: 2; display: grid; color: var(--text); font-size: clamp(36px, 4.5vw, 76px); line-height: 1; letter-spacing: -.04em; font-weight: 800; }
 .resume-download > span:first-child { text-decoration: underline; text-underline-offset: 8px; }
 .resume-download i { font-size: .65em; margin-left: .2em; }
-.replica-site #skills, .replica-site #playground { padding: 110px 5vw; }
+.replica-site #skills { padding: clamp(45px, 5svh, 64px) 5vw 110px; }
+.replica-site #playground { padding: 110px 5vw; }
 .replica-site #skills .container, .replica-site #playground .container { max-width: none; padding: 0; }
 .replica-site #playground { min-height: 100svh; padding: 0; display: grid; align-items: center; overflow: clip; background: #050505; }
 .replica-site .portrait-feature { display: block; }
@@ -144,12 +145,21 @@
 .portrait-stage { position: relative; width: 100%; min-width: 0; height: 100svh; min-height: 420px; isolation: isolate; overflow: hidden; background: #000; touch-action: pan-y pinch-zoom; }
 .portrait-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 .portrait-stage canvas { z-index: 1; }
-.portrait-stage #robotParticles { mask-image: linear-gradient(to bottom, transparent, #000 96px); }
-.portrait-status { position: absolute; top: 12px; left: 50%; z-index: 2; translate: -50% 0; color: #c5cbd4; font: 9px/1.5 var(--mono); text-align: center; }
+.portrait-heading { position: absolute; top: clamp(22px, 3vh, 36px); left: 50%; z-index: 4; translate: -50% 0; pointer-events: none; }
+.portrait-heading h2 { margin: 0; color: #fff; font: 800 clamp(32px, 8vw, 102px)/1 'Segoe UI', Arial, sans-serif; text-align: center; text-transform: uppercase; white-space: nowrap; }
+:root[data-motion="full"] .portrait-heading h2 { animation: locate-wobble 2s ease-in-out infinite alternate paused; }
+:root[data-motion="full"] .portrait-stage[data-in-view="true"]:not([data-page-visible="false"]) .portrait-heading h2 { animation-play-state: running; }
+@keyframes locate-wobble { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.portrait-status { position: absolute; top: 12px; left: 50%; z-index: 5; translate: -50% 0; color: #c5cbd4; font: 9px/1.5 var(--mono); text-align: center; }
 .portrait-stage[data-state="error"] .portrait-status { top: 50%; width: min(80%, 300px); translate: -50% -50%; }
-.portrait-links { position: absolute; left: max(5vw, env(safe-area-inset-left)); top: 50%; z-index: 3; translate: 0 -50%; display: flex; flex-direction: column; gap: clamp(28px, 8svh, 64px); }
-.portrait-links a { display: grid; place-items: center; width: 44px; height: 44px; color: #fff; font-size: 17px; }
-.portrait-links a:hover, .portrait-links a:focus-visible { color: #f4dd1e; }
+.portrait-links { position: absolute; left: max(env(safe-area-inset-left), calc(17vw - 22px)); top: 56%; z-index: 3; translate: 0 -50%; display: flex; flex-direction: column; gap: clamp(38px, 10svh, 84px); }
+.portrait-links a { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; font-size: clamp(17px, 2vw, 26px); text-decoration: none; }
+.portrait-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 50%; }
+.portrait-tooltip { position: absolute; left: 80%; bottom: calc(100% + 13px); translate: -50% 8px; display: grid; place-items: center; width: clamp(74px, 5.5vw, 104px); min-height: 48px; padding: 12px 10px; border-radius: 50px; background: #fff; color: #000; font: 600 clamp(12px, .9vw, 18px)/1.2 'Segoe UI', Arial, sans-serif; text-align: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, translate .3s, visibility .3s; }
+.portrait-tooltip::after { content: ''; position: absolute; left: 25%; bottom: -8px; border-style: solid; border-width: 10px 9px 0 0; border-color: #fff transparent transparent transparent; }
+@media (hover: hover) and (pointer: fine) {
+    .portrait-links a:hover .portrait-tooltip, .portrait-links a:focus-visible .portrait-tooltip { opacity: 1; visibility: visible; translate: -50% 0; }
+}
 .replica-site .section-title { font-weight: 800; font-size: clamp(40px, 5vw, 76px); line-height: .98; }
 .replica-site .section-subtitle { color: var(--muted); }
 .replica-site .skill-category-card, .replica-site .certificate-card { border-radius: 0; background: transparent; border-width: 1px 0 0; box-shadow: none; }
@@ -332,14 +342,13 @@
     .resume-background { font-size: 65vw; }
     .resume-sphere { left: -15vw; width: 75vw; opacity: .22; }
     .resume-download { font-size: 8.5vw; }
-    .replica-site #skills { padding: 90px 6vw; }
+    .replica-site #skills { padding: clamp(32px, 5svh, 48px) 6vw 90px; }
     .replica-site .portrait-feature { grid-template-columns: 1fr; gap: 0; }
     .portrait-copy { padding-block: 12px 0; }
     .portrait-title { max-width: 600px; font-size: clamp(42px, 9vw, 68px); }
     .portrait-message { max-width: 620px; margin-top: 18px; }
     .portrait-contact { margin-top: 22px; }
     .portrait-stage { width: 100%; height: 100svh; min-height: 560px; margin: 0; }
-    .portrait-links { left: 6vw; }
     .replica-site .section-title { font-size: 10vw; }
     .replica-site #projects.works-slider-ready:not(.works-grid-view) { min-height: max(100svh, 780px, var(--works-mobile-height, 780px)); height: auto; }
     .works-slider-ready:not(.works-grid-view) .project-grid { min-height: max(100svh, 780px, var(--works-mobile-height, 780px)); }
@@ -375,6 +384,12 @@
 @keyframes biography-float { 0%, 100% { translate: 0 -4%; } 50% { translate: 0 4%; } }
 @media (max-width: 650px) {
     :root[data-motion="full"] .biography-interactive.is-type-active .biography-photo { animation: biography-float 5s ease-in-out infinite; }
+    .portrait-heading { top: clamp(66px, 9vh, 85px); }
+}
+@media (max-width: 450px) {
+    .portrait-links { left: max(env(safe-area-inset-left), calc(11vw - 22px)); gap: clamp(48px, 8.5svh, 72px); }
+    .portrait-links a { font-size: 17px; }
+    .portrait-tooltip { display: none; }
 }
 @media (hover: hover) and (pointer: fine) { .replica-site.replica-ready[data-cursor="custom"] *, .replica-site.replica-ready[data-cursor="custom"] a { cursor: none; } }
 @media (max-width: 768px) {
